@@ -1,0 +1,498 @@
+/**
+ * MODULE: Prisma Schema (complete data model)
+ * ЭТАП: 1
+ * ЗАВИСИТ ОТ: PostgreSQL 16
+ * НЕ ТРОГАТЬ БЕЗ: проверки миграций и seed-совместимости
+ */
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ────────────────────────────────────────────
+// ENUMS
+// ────────────────────────────────────────────
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MANAGER
+  STAFF
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum BookingSource {
+  ONLINE_LINK
+  WIDGET
+  MAP
+  CATALOG
+  MANUAL
+}
+
+enum PrepaymentType {
+  NONE
+  FIXED
+  PERCENT
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  CANCELLED
+  FAILED
+}
+
+enum PaymentType {
+  PREPAYMENT
+  TIP
+  FULL
+}
+
+enum NotificationChannel {
+  PUSH
+  TELEGRAM
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum TariffPlan {
+  BASIC
+  PRO
+}
+
+enum ResourceType {
+  ROOM
+  WORKPLACE
+  EQUIPMENT
+  OTHER
+}
+
+enum ChatMessageSenderType {
+  CLIENT
+  STAFF
+}
+
+// ────────────────────────────────────────────
+// MODELS
+// ────────────────────────────────────────────
+
+model Tenant {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  timezone     String   @default("Europe/Moscow")
+  address      String?
+  geoLat       Float?
+  geoLng       Float?
+  phone        String?
+  description  String?
+  logoUrl      String?
+  coverUrl     String?
+  workingHours Json?
+  tariffPlan   TariffPlan @default(BASIC)
+  isPublished  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships      Membership[]
+  serviceCategories ServiceCategory[]
+  services         Service[]
+  resources        Resource[]
+  clients          Client[]
+  bookings         Booking[]
+  notifications    Notification[]
+  consentLogs      ConsentLog[]
+  chatThreads      ChatThread[]
+  payments         Payment[]
+  auditLogs        AuditLog[]
+  reviews          Review[]
+  pageViews        PageView[]
+  pushSubscriptions PushSubscription[]
+
+  @@index([slug])
+  @@index([isPublished])
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  phone           String?
+  passwordHash    String?
+  name            String
+  avatarUrl       String?
+  telegramChatId  BigInt?   @unique
+  emailVerified   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  memberships Membership[]
+  pushSubscriptions PushSubscription[]
+}
+
+model Membership {
+  id          String         @id @default(cuid())
+  tenantId    String
+  userId      String
+  role        MembershipRole
+  permissions Json?
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  staff         Staff?
+  chatMessages  ChatMessage[]
+  auditLogs     AuditLog[]
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+model Staff {
+  id               String   @id @default(cuid())
+  membershipId     String   @unique
+  specialization   String?
+  bio              String?
+  photoUrl         String?
+  scheduleTemplate Json?
+  isBookable       Boolean  @default(true)
+  colorTag         String   @default("#D45D3D")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  services   ServiceStaff[]
+  bookings   Booking[]
+  reviews    Review[]
+
+  @@index([isBookable])
+}
+
+model ServiceCategory {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  services Service[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, sortOrder])
+}
+
+model Service {
+  id               String         @id @default(cuid())
+  tenantId         String
+  categoryId       String?
+  name             String
+  description      String?
+  durationMinutes  Int
+  price            Decimal        @db.Decimal(10, 2)
+  prepaymentType   PrepaymentType @default(NONE)
+  prepaymentValue  Decimal?       @db.Decimal(10, 2)
+  bufferTimeBefore Int            @default(0)
+  bufferTimeAfter  Int            @default(0)
+  isActive         Boolean        @default(true)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category  ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  staff     ServiceStaff[]
+  resources ServiceResource[]
+  bookings  Booking[]
+
+  @@index([tenantId, isActive])
+  @@index([categoryId])
+}
+
+model ServiceStaff {
+  id               String   @id @default(cuid())
+  serviceId        String
+  staffId          String
+  overridePrice    Decimal? @db.Decimal(10, 2)
+  overrideDuration Int?
+  createdAt        DateTime @default(now())
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  staff   Staff   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, staffId])
+  @@index([staffId])
+}
+
+model Resource {
+  id        String       @id @default(cuid())
+  tenantId  String
+  name      String
+  type      ResourceType @default(WORKPLACE)
+  capacity  Int          @default(1)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  services ServiceResource[]
+  bookings Booking[]
+
+  @@index([tenantId])
+}
+
+model ServiceResource {
+  id         String @id @default(cuid())
+  serviceId  String
+  resourceId String
+  quantity   Int    @default(1)
+
+  service  Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, resourceId])
+  @@index([resourceId])
+}
+
+model Client {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  name                 String
+  phone                String
+  email                String?
+  telegramChatId       BigInt?
+  birthDate            DateTime?
+  notes                String?
+  tags                 Json?
+  source               String?
+  consentPersonalData  Boolean   @default(false)
+  consentPersonalDataAt DateTime?
+  consentMarketing     Boolean   @default(false)
+  consentMarketingAt   DateTime?
+  totalVisits          Int       @default(0)
+  totalSpent           Decimal   @default(0) @db.Decimal(10, 2)
+  lastVisitAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bookings    Booking[]
+  consentLogs ConsentLog[]
+  chatThreads ChatThread[]
+  reviews     Review[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+  @@index([tenantId, lastVisitAt])
+}
+
+model Booking {
+  id               String        @id @default(cuid())
+  tenantId         String
+  clientId         String
+  staffId          String
+  serviceId        String
+  resourceId       String?
+  startAt          DateTime
+  endAt            DateTime
+  status           BookingStatus @default(PENDING)
+  source           BookingSource @default(ONLINE_LINK)
+  prepaymentAmount Decimal?      @db.Decimal(10, 2)
+  prepaymentStatus PaymentStatus?
+  totalPrice       Decimal       @db.Decimal(10, 2)
+  tipAmount        Decimal?      @db.Decimal(10, 2)
+  tipStatus        PaymentStatus?
+  clientComment    String?
+  internalComment  String?
+  cancelledAt      DateTime?
+  cancelReason     String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  client   Client   @relation(fields: [clientId], references: [id])
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  service  Service  @relation(fields: [serviceId], references: [id])
+  resource Resource? @relation(fields: [resourceId], references: [id])
+
+  notifications Notification[]
+  payments      Payment[]
+
+  @@index([tenantId])
+  @@index([staffId, startAt])
+  @@index([clientId])
+  @@index([status])
+  @@index([startAt, endAt])
+}
+
+model Notification {
+  id        String             @id @default(cuid())
+  tenantId  String
+  bookingId String?
+  channel   NotificationChannel
+  status    NotificationStatus @default(PENDING)
+  payload   Json?
+  sentAt    DateTime?
+  createdAt DateTime           @default(now())
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([bookingId])
+  @@index([status, channel])
+}
+
+model ConsentLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  clientId  String
+  type      String   // "PERSONAL_DATA" | "MARKETING"
+  granted   Boolean
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id])
+
+  @@index([tenantId, clientId])
+  @@index([clientId])
+}
+
+model ChatThread {
+  id        String   @id @default(cuid())
+  tenantId  String
+  clientId  String
+  subject   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  client   Client       @relation(fields: [clientId], references: [id])
+  messages ChatMessage[]
+
+  @@index([tenantId, clientId])
+  @@index([tenantId])
+}
+
+model ChatMessage {
+  id         String                @id @default(cuid())
+  threadId   String
+  senderType ChatMessageSenderType
+  membershipId String?
+  content    String
+  createdAt  DateTime              @default(now())
+
+  thread     ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender     Membership? @relation(fields: [membershipId], references: [id])
+
+  @@index([threadId, createdAt])
+  @@index([membershipId])
+}
+
+model Payment {
+  id               String        @id @default(cuid())
+  tenantId         String
+  bookingId        String?
+  provider         String        @default("YOOKASSA")
+  providerPaymentId String?
+  amount           Decimal       @db.Decimal(10, 2)
+  type             PaymentType
+  status           PaymentStatus @default(PENDING)
+  rawPayload       Json?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@index([tenantId])
+  @@index([bookingId])
+  @@index([providerPaymentId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  tenantId    String
+  membershipId String?
+  entityType  String   // "Booking" | "Service" | "Staff" | "Client" | "ServiceCategory"
+  entityId    String
+  action      String   // "CREATE" | "UPDATE" | "DELETE"
+  oldValue    Json?
+  newValue    Json?
+  createdAt   DateTime @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membership Membership? @relation(fields: [membershipId], references: [id])
+
+  @@index([tenantId, entityType, entityId])
+  @@index([tenantId, createdAt])
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  tenantId    String
+  clientId    String
+  staffId     String?
+  rating      Int      // 1-5
+  text        String?
+  staffReply  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id])
+  staff  Staff? @relation(fields: [staffId], references: [id])
+
+  @@index([tenantId])
+  @@index([clientId])
+  @@index([staffId])
+}
+
+model PageView {
+  id        String   @id @default(cuid())
+  tenantId  String
+  path      String
+  source    String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, source])
+}
+
+model PushSubscription {
+  id          String   @id @default(cuid())
+  userId      String?
+  tenantId    String?
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  createdAt   DateTime @default(now())
+
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tenantId])
+}

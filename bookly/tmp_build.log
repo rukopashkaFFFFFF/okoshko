@@ -1,0 +1,46 @@
+﻿
+> bookly@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.20
+   - Environments: .env
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 3.3s
+   Linting and checking validity of types ...
+
+./lib/services/notification-channels.ts
+107:14  Warning: '_payload' is defined but never used.  @typescript-eslint/no-unused-vars
+107:45  Warning: '_recipient' is defined but never used.  @typescript-eslint/no-unused-vars
+159:14  Warning: '_payload' is defined but never used.  @typescript-eslint/no-unused-vars
+159:45  Warning: '_recipient' is defined but never used.  @typescript-eslint/no-unused-vars
+170:14  Warning: '_payload' is defined but never used.  @typescript-eslint/no-unused-vars
+170:45  Warning: '_recipient' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./lib/services/notify-dispatcher.ts
+112:79  Warning: Unused eslint-disable directive (no problems were reported from '@typescript-eslint/no-explicit-any').
+
+info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules
+node.exe : Failed to compile.
+строка:1 знак:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\Pavel\AppData\Roaming\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Failed to compile.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+./app/api/telegram/link/route.ts:11:41
+Type error: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+
+[0m [90m  9 |[39m   }
+ [90m 10 |[39m
+[31m[1m>[22m[39m[90m 11 |[39m   [36mconst[39m token [33m=[39m [36mawait[39m generateLinkToken(session[33m.
+[39muser[33m.[39mid)[33m;[39m
+ [90m    |[39m                                         [31m[1m^[22m[39m
+ [90m 12 |[39m   [36mconst[39m botUsername [33m=[39m process[33m.[39menv[33m.[39m[33mTELEGRAM_BOT_USERNAME[
+39m [33m?[39m[33m?[39m [32m"bookly_bot"[39m[33m;[39m
+ [90m 13 |[39m   [36mconst[39m deepLink [33m=[39m [32m`https://t.me/${botUsername}?start=link_${token}`[39m[33
+m;[39m
+ [90m 14 |[39m[0m
+Next.js build worker exited with code: 1 and signal: null
